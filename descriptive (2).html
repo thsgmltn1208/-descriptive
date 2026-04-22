@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>하이틴 영어 서술형 학습 도우미</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent-color: #4f46e5;
+            --accent-color-light: #eef2ff;
+            --accent-color-start: #4f46e5;
+            --accent-color-end: #7c3aed;
+            --success-color: #059669;
+            --error-color: #dc2626;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+
+        .gradient-header-bg {
+            background: linear-gradient(135deg, var(--accent-color-start), var(--accent-color-end));
+            position: relative;
+            overflow: hidden;
+        }
+
+        .gradient-header-bg::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: url('https://www.transparenttextures.com/patterns/cubes.png');
+            opacity: 0.1;
+        }
+
+        .material-section {
+            background: white;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .section-heading {
+            font-family: 'Playfair Display', serif;
+            font-weight: 700;
+            border-bottom: 2px solid var(--accent-color-light);
+            padding-bottom: 0.5rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .word-chip {
+            cursor: pointer;
+            transition: all 0.2s;
+            user-select: none;
+        }
+
+        .word-chip:hover:not(.selected) {
+            transform: translateY(-2px);
+            background-color: var(--accent-color-light);
+            border-color: var(--accent-color);
+        }
+
+        .word-chip.selected {
+            opacity: 0.3;
+            pointer-events: none;
+            background-color: #cbd5e1;
+        }
+
+        .answer-slot {
+            min-height: 3.5rem;
+            border: 2px dashed #cbd5e1;
+            border-radius: 0.5rem;
+            background-color: #f1f5f9;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            padding: 0.75rem;
+            align-items: center;
+        }
+
+        /* Shake animation for wrong answers */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .shake-error {
+            animation: shake 0.3s ease-in-out;
+            background-color: #fee2e2 !important;
+            border-color: #ef4444 !important;
+            color: #b91c1c !important;
+        }
+
+        .success-flash {
+            background-color: #d1fae5 !important;
+            border-color: #10b981 !important;
+        }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white; font-size: 11pt; }
+            .material-section { box-shadow: none !important; border: 1px solid #e2e8f0 !important; margin-bottom: 20px; break-inside: avoid; }
+            .gradient-header-bg { background: white !important; color: black !important; padding: 0 !important; border-bottom: 2px solid black; }
+            .gradient-header-bg::before { display: none; }
+            .document-output { font-family: 'Malgun Gothic', sans-serif; }
+            .answer-slot { border: 1px solid #000 !important; background: transparent !important; }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-4xl mx-auto">
+        <!-- Header -->
+        <header class="gradient-header-bg text-white p-8 rounded-2xl mb-8 shadow-lg relative">
+            <div class="relative z-10">
+                <h1 class="text-3xl font-bold mb-2">High-Teen English Master</h1>
+                <p class="opacity-90">실시간 피드백 시스템: 올바른 단어 순서를 학습하세요.</p>
+            </div>
+            <div class="absolute right-8 bottom-4 opacity-20 text-6xl no-print">
+                <i class="fas fa-check-double"></i>
+            </div>
+        </header>
+
+        <!-- Controls -->
+        <div class="flex flex-wrap gap-3 mb-6 no-print">
+            <button onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-md">
+                <i class="fas fa-file-pdf"></i> 문제지 PDF 저장
+            </button>
+            <button onclick="downloadDataFile()" class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
+                <i class="fas fa-save"></i> 진행 상황 저장
+            </button>
+            <label class="bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 px-4 py-2 rounded-lg flex items-center gap-2 transition shadow-sm cursor-pointer">
+                <i class="fas fa-upload"></i> 파일 불러오기
+                <input type="file" class="hidden" accept=".json" onchange="uploadDataFile(event)">
+            </label>
+            <button onclick="resetAll()" class="bg-red-50 text-red-600 hover:bg-red-100 px-4 py-2 rounded-lg flex items-center gap-2 transition">
+                <i class="fas fa-redo"></i> 초기화
+            </button>
+        </div>
+
+        <!-- Main Content -->
+        <div id="study-container" class="space-y-8">
+            <!-- Questions will be injected here -->
+        </div>
+
+        <footer class="mt-12 text-center text-gray-400 text-sm no-print">
+            <p>© 2024 하이틴 맞춤형 학습 양식 생성기 | 실시간 단어 교정 모드 활성화됨</p>
+        </footer>
+    </div>
+
+    <script>
+        const rawData = [
+            {
+                id: 1,
+                ko: "오히려, 우리가 학생들에게 원하는 학습 성과와 연결되는 게임을 개발하는 것이 바람직하다.",
+                en: "Rather, it is desirable that we develop games that connect to the learning outcomes we want for our students.",
+                words: ["Rather,", "it", "is", "desirable", "that", "we", "develop", "games", "that", "connect", "to", "the", "learning", "outcomes", "we", "want", "for", "our", "students."]
+            },
+            {
+                id: 2,
+                ko: "감정을 표출시킴으로써 기분이 좋아지고, 감정을 함께 나누는 사람들로부터 지지를 받을 수 있을 것이다.",
+                en: "You’ll feel better from having an emotional release and feel support from those with whom you share.",
+                words: ["You’ll", "feel", "better", "from", "having", "an", "emotional", "release", "and", "feel", "support", "from", "those", "with", "whom", "you", "share."]
+            },
+            {
+                id: 3,
+                ko: "이러한 방식으로 요리 분야의 운영은 남성적 전통과 관련된 자질을 더 높이 평가하고 여성을 ‘위대한 셰프’를 분류하는 기준에서 제외함으로써 성 불평등을 재생산한다.",
+                en: "In this way, the operations of the culinary field reproduce gender inequalities by valuing qualities associated with a masculine tradition more highly and excluding women from criteria used to classify ‘great chefs’.",
+                words: ["In", "this", "way,", "the", "operations", "of", "the", "culinary", "field", "reproduce", "gender", "inequalities", "by", "valuing", "qualities", "associated", "with", "a", "masculine", "tradition", "more", "highly", "and", "excluding", "women", "from", "criteria", "used", "to", "classify", "‘great", "chefs’."]
+            },
+            {
+                id: 4,
+                ko: "이러한 자기기만은 우리의 자아 개념과 관련된 인지 부조화의 가능성은 줄이면서 우리가 고정관념을 유지하는 데 도움이 된다.",
+                en: "This self-delusion helps us maintain our stereotypes while reducing the possibility for cognitive dissonance related to our self-concept.",
+                words: ["This", "self-delusion", "helps", "us", "maintain", "our", "stereotypes", "while", "reducing", "the", "possibility", "for", "cognitive", "dissonance", "related", "to", "our", "self-concept."]
+            },
+            {
+                id: 5,
+                ko: "사람들은 자신의 사회적 판단을 이끄는 타인에 대한 고정관념을 자신이 가지고 있다는 생각과 자신이 착하고 공정하며 이성적인 사고자라는 생각으로 인해 발생하는 인지 부조화에 직면하게 된다.",
+                en: "People are confronted with the cognitive dissonance aroused by the thought that one has stereotypes of others that guide one’s social judgments, and the thought that one is a good, fair, and rational thinker.",
+                words: ["People", "are", "confronted", "with", "the", "cognitive", "dissonance", "aroused", "by", "the", "thought", "that", "one", "has", "stereotypes", "of", "others", "that", "guide", "one’s", "social", "judgments,", "and", "the", "thought", "that", "one", "is", "a", "good,", "fair,", "and", "rational", "thinker."]
+            },
+            {
+                id: 6,
+                ko: "맛있는 음식을 끝까지 먹는 것에 대한 우리의 생물학적 욕구는 그 어떤 반대되는 인지적 또는 동기 부여 요인보다 더 크다.",
+                en: "Our biological drive to consume tasty food to completion outweighs any opposing cognitive or motivational factors.",
+                words: ["Our", "biological", "drive", "to", "consume", "tasty", "food", "to", "completion", "outweighs", "any", "opposing", "cognitive", "or", "motivational", "factors."]
+            },
+            {
+                id: 7,
+                ko: "독자가 수천 개의 전문 잡지와 TV 채널이 봉사하는 좁은 관심 집단으로 분열되었다는 점에서 그들의 관심을 얻기가 더 쉽다.",
+                en: "They are easier to reach in the sense that audiences have fragmented into narrow interest groups that are served by thousands of special interest magazines and TV channels.",
+                words: ["They", "are", "easier", "to", "reach", "in", "the", "sense", "that", "audiences", "have", "fragmented", "into", "narrow", "interest", "groups", "that", "are", "served", "by", "thousands", "of", "special", "interest", "magazines", "and", "TV", "channels."]
+            },
+            {
+                id: 8,
+                ko: "전쟁과 평화, 환경과 빈곤 문제가 모두 이러한 범주에 속하며, 너무나 많은 초국가적인 연관성을 수반하고 있어서 그것들은 단일 국가만으로는 만족스럽게 처리될 수 없다.",
+                en: "Issues of war and peace, the environment and poverty are all of such a scope, and involve so many transnational linkages that they cannot be handled satisfactorily by single states alone.",
+                words: ["Issues", "of", "war", "and", "peace,", "the", "environment", "and", "poverty", "are", "all", "of", "such", "a", "scope,", "and", "involve", "so", "many", "transnational", "linkages", "that", "they", "cannot", "be", "handled", "satisfactorily", "by", "single", "states", "alone."]
+            },
+            {
+                id: 9,
+                ko: "우리는 다른 사람들과 같은 의견이 아닐 수도 있다는 두려움 때문에 기후 변화에 대해 이야기하지 않으려는 경향을 극복하는 것이 중요하다고 생각한다.",
+                en: "We think it’s important to overcome any tendency to not talk about climate change for fear that other people might not feel the same way.",
+                words: ["We", "think", "it’s", "important", "to", "overcome", "any", "tendency", "to", "not", "talk", "about", "climate", "change", "for", "fear", "that", "other", "people", "might", "not", "feel", "the", "same", "way."]
+            },
+            {
+                id: 10,
+                ko: "또한 당신은 시간이 지나면서 아이들이 이러한 점검을 더 빠르게 하고 스스로 조절하게 되어, 글쓰기 할 때 아이들에게 자신의 행복을 보장할 수 있는 도구를 제공할 것임을 알게 될 것이다.",
+                en: "You’ll also find that children will get quicker at these checks and take control of them themselves over time, providing them with a toolkit to ensure their own well-being when writing.",
+                words: ["You’ll", "also", "find", "that", "children", "will", "get", "quicker", "at", "these", "checks", "and", "take", "control", "of", "them", "themselves", "over", "time,", "providing", "them", "with", "a", "toolkit", "to", "ensure", "their", "own", "well-being", "when", "writing."]
+            },
+            {
+                id: 11,
+                ko: "산업화는 모든 개별 근무 시간의 잠재적 가치를 높였는데, 더 많은 시간을 일했을수록, 더 많은 제품을 생산했고, 더 많은 돈을 벌었으며, 이로써 임금은 노력과 생산량에 연계되었다.",
+                en: "Industrialization raised the potential value of every single work hour ― the more hours you worked, the more widgets you produced, and the more money you made ― and thus wages became tied to effort and production.",
+                words: ["Industrialization", "raised", "the", "potential", "value", "of", "every", "single", "work", "hour", "―", "the", "more", "hours", "you", "worked,", "the", "more", "widgets", "you", "produced,", "and", "the", "more", "money", "you", "made", "―", "and", "thus", "wages", "became", "tied", "to", "effort", "and", "production."]
+            },
+            {
+                id: 12,
+                ko: "이러한 방식으로 요리 분야의 운영은 남성적 전통과 관련된 자질을 더 높이 평가하고 여성을 ‘위대한 셰프’를 분류하는 기준에서 제외함으로써 성 불평등을 재생산한다.",
+                en: "In this way, the operations of the culinary field reproduce gender inequalities by valuing qualities associated with a masculine tradition more highly and excluding women from criteria used to classify ‘great chefs’.",
+                words: ["In", "this", "way,", "the", "operations", "of", "the", "culinary", "field", "reproduce", "gender", "inequalities", "by", "valuing", "qualities", "associated", "with", "a", "masculine", "tradition", "more", "highly", "and", "excluding", "women", "from", "criteria", "used", "to", "classify", "‘great", "chefs’."]
+            },
+            {
+                id: 13,
+                ko: "한 영국 출판업계 임원의 말을 빌리자면, “브랜드는 세상이 복잡해짐에 따라 고객이 선택을 더 쉽게 하도록 해준다.”",
+                en: "In the words of one UK publishing executive, ‘brands make it easier for the customer to make choices as the world gets more complicated’.",
+                words: ["In", "the", "words", "of", "one", "UK", "publishing", "executive,", "‘brands", "make", "it", "easier", "for", "the", "customer", "to", "make", "choices", "as", "the", "world", "gets", "more", "complicated’."]
+            },
+            {
+                id: 14,
+                ko: "이러한 두 종류의 교통은 충돌과 혼란을 피하기 위해 분리되어 있어야 한다.",
+                en: "These two types of traffic should be kept separate to avoid conflict and confusion.",
+                words: ["These", "two", "types", "of", "traffic", "should", "be", "kept", "separate", "to", "avoid", "conflict", "and", "confusion."]
+            },
+            {
+                id: 15,
+                ko: "적어도 이런 맥락에서는 ,AI는 침묵을 (데이터가 )없는 상태가 아니라 의미 있는 데이터라고 인식하기 시작했을지도 모른다.",
+                en: "In this context at least, the AI may be starting to recognise silence not as an absence but as meaningful data.",
+                words: ["In", "this", "context", "at", "least,", "the", "AI", "may", "be", "starting", "to", "recognise", "silence", "not", "as", "an", "absence", "but", "as", "meaningful", "data."]
+            }
+        ];
+
+        let state = {};
+        let wordPools = {}; // Store shuffled word pools for each question
+
+        function initApp() {
+            const saved = localStorage.getItem('highteen_study_state');
+            if (saved) {
+                state = JSON.parse(saved);
+            } else {
+                rawData.forEach(q => {
+                    state[q.id] = { userWords: [], isComplete: false };
+                });
+            }
+            
+            // Initialize or regenerate word pools
+            rawData.forEach(q => {
+                wordPools[q.id] = shuffle([...q.words]);
+            });
+
+            renderQuestions();
+        }
+
+        function shuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        function renderQuestions() {
+            const container = document.getElementById('study-container');
+            container.innerHTML = '';
+
+            rawData.forEach((q, index) => {
+                const qState = state[q.id];
+                const section = document.createElement('div');
+                section.className = 'material-section p-6';
+                
+                section.innerHTML = `
+                    <h2 class="section-heading">
+                        <span class="bg-indigo-100 text-indigo-700 w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold">${index + 1}</span>
+                        Q. ${q.ko}
+                    </h2>
+                    
+                    <!-- Answer Area -->
+                    <div class="mb-4">
+                        <p class="text-xs font-semibold text-gray-400 mb-2 uppercase tracking-wider">Your Sequence</p>
+                        <div id="answer-${q.id}" class="answer-slot">
+                            ${qState.userWords.map((word, i) => `
+                                <span onclick="undoLastWord(${q.id})" class="bg-indigo-600 text-white px-3 py-1 rounded-full text-sm cursor-pointer hover:bg-indigo-700 transition flex items-center gap-1">
+                                    ${word}
+                                    ${i === qState.userWords.length - 1 ? '<i class="fas fa-times text-[10px]"></i>' : ''}
+                                </span>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Word Pool -->
+                    <div class="no-print ${qState.isComplete ? 'hidden' : ''}">
+                        <p class="text-xs font-semibold text-gray-400 mb-2 uppercase tracking-wider">Select Next Word</p>
+                        <div class="flex flex-wrap gap-2">
+                            ${wordPools[q.id].map((word, i) => {
+                                const usedCountInAnswer = qState.userWords.filter(w => w === word).length;
+                                const usedCountInPool = wordPools[q.id].slice(0, i).filter(w => w === word).length;
+                                const isSelected = usedCountInAnswer > usedCountInPool;
+                                
+                                return `<span onclick="validateAndAdd(${q.id}, '${word.replace(/'/g, "\\'")}', this)" 
+                                              class="word-chip bg-white px-3 py-1 rounded-full text-sm border-2 border-gray-200 shadow-sm ${isSelected ? 'selected' : ''}">
+                                            ${word}
+                                        </span>`;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Completion Feedback -->
+                    <div id="feedback-${q.id}" class="mt-4 text-sm no-print">
+                        ${qState.isComplete ? `
+                            <div class="bg-green-50 text-green-700 p-3 rounded-lg flex items-center justify-between">
+                                <span class="flex items-center gap-2">
+                                    <i class="fas fa-check-circle text-lg"></i>
+                                    <strong>Excellent!</strong> 문장을 완벽하게 완성했습니다.
+                                </span>
+                                <button onclick="resetQuestion(${q.id})" class="text-xs font-bold hover:underline">다시 풀기</button>
+                            </div>
+                        ` : ''}
+                    </div>
+
+                    <!-- Print Only Area -->
+                    <div class="hidden print-only mt-4 border-t pt-4">
+                        <p class="text-gray-300 italic">__________________________________________________________________________________________________________________________________________________</p>
+                    </div>
+                `;
+                container.appendChild(section);
+            });
+        }
+
+        function validateAndAdd(qid, clickedWord, element) {
+            const q = rawData.find(item => item.id === qid);
+            const qState = state[qid];
+            
+            // Check if it's the correct word in the sequence
+            const currentIndex = qState.userWords.length;
+            const targetWord = q.words[currentIndex];
+
+            if (clickedWord === targetWord) {
+                // CORRECT
+                element.classList.add('success-flash');
+                setTimeout(() => {
+                    qState.userWords.push(clickedWord);
+                    if (qState.userWords.length === q.words.length) {
+                        qState.isComplete = true;
+                    }
+                    saveState();
+                    renderQuestions();
+                }, 150);
+            } else {
+                // WRONG
+                element.classList.add('shake-error');
+                setTimeout(() => {
+                    element.classList.remove('shake-error');
+                }, 400);
+            }
+        }
+
+        function undoLastWord(qid) {
+            const qState = state[qid];
+            if (qState.userWords.length > 0 && !qState.isComplete) {
+                qState.userWords.pop();
+                saveState();
+                renderQuestions();
+            }
+        }
+
+        function resetQuestion(qid) {
+            state[qid] = { userWords: [], isComplete: false };
+            wordPools[qid] = shuffle([...rawData.find(q => q.id === qid).words]);
+            saveState();
+            renderQuestions();
+        }
+
+        function saveState() {
+            localStorage.setItem('highteen_study_state', JSON.stringify(state));
+        }
+
+        function resetAll() {
+            if(confirm('모든 학습 내역을 초기화할까요?')) {
+                localStorage.removeItem('highteen_study_state');
+                state = {};
+                rawData.forEach(q => {
+                    state[q.id] = { userWords: [], isComplete: false };
+                    wordPools[q.id] = shuffle([...q.words]);
+                });
+                renderQuestions();
+            }
+        }
+
+        function downloadDataFile() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href", dataStr);
+            const date = new Date().toISOString().slice(0,10);
+            downloadAnchorNode.setAttribute("download", `english_master_state_${date}.json`);
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+
+        function uploadDataFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const contents = JSON.parse(e.target.result);
+                    state = contents;
+                    saveState();
+                    renderQuestions();
+                    alert('학습 기록을 성공적으로 불러왔습니다!');
+                } catch (err) {
+                    alert('파일 형식이 잘못되었습니다.');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
